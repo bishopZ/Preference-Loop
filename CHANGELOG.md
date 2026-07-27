@@ -9,7 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Preference Signal Capture Loop UI: admin people CRUD (`/admin/people`, create/edit forms, list filters), public voting loop at `/` (`shown` / `positive` / `trial` signals via fairness-weighted `GET /api/people/random`), and auth-aware header with People as the post-login landing surface.
+- Ranked Choice Play UI: `GET /api/people/random-quad` and home UI at `/` showing four people in a 2×2 (mobile) / row (desktop) tap-to-order grid with per-option "Don't know", Submit (≥2 ranked), and Skip set. Rankings map to existing `shown` / `positive` / `trial` signals via the Plackett-Luce consecutive-pair bridge (`ranked-choice-format-spec.md`). Covered by `cypress/e2e/people/ranking-loop.cy.ts` and `random-quad.cy.ts`.
+- Pairwise Preference Loop: `GET /api/people/random-pair` and UI at `/pair` showing two people (Prefer A / Prefer B / Skip both) with `shown` / `positive` / `trial` signals. Single-card Like/Skip loop superseded; pairwise remains the default cold-start gesture at `/pair`.
+- Preference Signal Capture Loop UI: admin people CRUD (`/admin/people`, create/edit forms, list filters), fairness-weighted `GET /api/people/random`, and auth-aware header with People as the post-login landing surface.
 - Added feature-flag starter support with env defaults (`VITE_FEATURE_FLAGS`) and runtime hook-based overrides (`useFeatureFlag`).
 - Added `docs/FEATURE_FLAGS.md` to document feature-flag setup and usage.
 - Added auth backing starter profiles (`AUTH_PROFILE=local|supabase|postgres`) with setup guidance in `docs/AUTH_PROFILES.md`.
@@ -29,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a shared client `Link` component that unifies Chakra UI link styling with React Router navigation and standardized external-link handling.
 
 ### Changed
+- People E2E specs no longer seed the shared Postgres pool for UI coverage; admin list/form/nav/voting-loop use `cy.intercept` fixtures. `admin-crud` remains the only API write suite and purges `Cypress CRUD*` leftovers in `afterEach`.
 - Post-login redirect and login rate-limit success check now target `/admin/people` instead of `/product`.
 - Updated auth verification to route through profile-aware starter mode logic (`local` works by default; `supabase`/`postgres` require provider wiring).
 - Reduced duplication across route loading fallbacks, back-home page CTAs, and Express pass-through handlers.

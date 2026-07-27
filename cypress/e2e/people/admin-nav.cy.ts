@@ -1,38 +1,17 @@
-const DEFAULT_USERNAME = 'test';
-const DEFAULT_PASSWORD = 'test';
+/**
+ * Auth-aware header nav (F-10, AC-10).
+ * Stubs the admin list so authenticated visits do not depend on live data.
+ */
 
-const getLoginCredentials = () => {
-  const username = Cypress.env('TEST_USERNAME');
-  const password = Cypress.env('TEST_PASSWORD');
-
-  return {
-    username: typeof username === 'string' ? username : DEFAULT_USERNAME,
-    password: typeof password === 'string' ? password : DEFAULT_PASSWORD,
-  };
-};
-
-/** Visits any page to receive the double-submit CSRF cookie, then yields it. */
-const withCsrfToken = (fn: (csrfToken: string) => void) => {
-  cy.request('/');
-  cy.getCookie('csrf-token').then((cookie) => {
-    expect(cookie, 'csrf-token cookie').to.not.be.null;
-    fn(cookie?.value ?? '');
-  });
-};
-
-const login = (csrfToken: string) => {
-  const { username, password } = getLoginCredentials();
-  cy.request({
-    method: 'POST',
-    url: '/api/session',
-    headers: { 'x-csrf-token': csrfToken },
-    body: { username, password },
-  });
-};
+import { login, withCsrfToken } from './people-fixtures';
 
 describe('Auth-aware header nav (F-10, AC-10)', () => {
   it('shows no admin links on public pages when unauthenticated', () => {
     cy.clearCookies();
+    cy.intercept('GET', '/api/people/random-quad', {
+      statusCode: 404,
+      body: { error: 'Need at least four eligible people' },
+    });
     cy.visit('/');
     cy.get('header').should('be.visible');
     cy.get('header').contains('People').should('not.exist');
@@ -47,9 +26,12 @@ describe('Auth-aware header nav (F-10, AC-10)', () => {
   });
 
   it('shows People and Logout links on admin pages when authenticated', () => {
+    cy.intercept('GET', '/api/admin/people', { statusCode: 200, body: { people: [] } }).as('list');
+
     withCsrfToken((csrfToken) => {
       login(csrfToken);
       cy.visit('/admin/people');
+      cy.wait('@list');
       cy.get('header').contains('a', 'People').should('be.visible');
       cy.get('header').contains('a', 'Logout').should('be.visible');
       cy.get('header').contains('a', 'Product').should('not.exist');

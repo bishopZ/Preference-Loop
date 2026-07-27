@@ -1,96 +1,122 @@
 /**
- * Public voting loop at `/` (Task 6). Uses cy.intercept so the specs run
- * without a seeded database or login — the loop is a public surface.
+ * Pairwise preference loop at `/pair` (Pairwise Preference Loop).
+ * Uses cy.intercept — does not seed the shared Postgres pool.
  */
 
+import { makePerson } from './people-fixtures';
+
 const RENDER_TIMEOUT_MS = 3000;
-
-interface PersonFixture {
-  id: string;
-  name: string;
-  imdb_name_id: string | null;
-  slug: string | null;
-  wikipedia_article_title: string | null;
-  wikipedia_page_url: string | null;
-  wikipedia_image_url: string | null;
-  shown_count: number;
-  trial_count: number;
-  positive_count: number;
-  last_updated: string;
-}
-
-const makePerson = (overrides: Partial<PersonFixture> = {}): PersonFixture => ({
+const signalReply = {
   id: '11111111-1111-1111-1111-111111111111',
-  name: 'Ada Lovelace',
-  imdb_name_id: null,
-  slug: null,
-  wikipedia_article_title: 'Ada_Lovelace',
-  wikipedia_page_url: 'https://en.wikipedia.org/wiki/Ada_Lovelace',
-  wikipedia_image_url: null,
-  shown_count: 0,
+  shown_count: 1,
   trial_count: 0,
   positive_count: 0,
-  last_updated: new Date().toISOString(),
-  ...overrides,
+};
+
+const personA = makePerson({
+  id: '11111111-1111-1111-1111-111111111111',
+  name: 'Ada Lovelace',
+});
+const personB = makePerson({
+  id: '33333333-3333-3333-3333-333333333333',
+  name: 'Alan Turing',
+  wikipedia_article_title: 'Alan_Turing',
+  wikipedia_page_url: 'https://en.wikipedia.org/wiki/Alan_Turing',
 });
 
-const signalReply = { id: '11111111-1111-1111-1111-111111111111', shown_count: 1, trial_count: 0, positive_count: 0 };
+const interceptPair = () => {
+  cy.intercept('GET', '/api/people/random-pair', {
+    statusCode: 200,
+    body: { a: personA, b: personB },
+  }).as('randomPair');
+  cy.intercept('POST', '/api/people/signal', { statusCode: 200, body: signalReply }).as(
+    'signal'
+  );
+};
 
-describe('Voting loop at /', () => {
-  it('renders a person card at / without login within 3s (AC-05)', () => {
-    cy.intercept('GET', '/api/people/random', { statusCode: 200, body: makePerson() }).as('random');
-    cy.intercept('POST', '/api/people/signal', { statusCode: 200, body: signalReply }).as('signal');
-
-    cy.visit('/');
-    cy.wait('@random');
-    cy.get('[data-testid="person-name"]', { timeout: RENDER_TIMEOUT_MS })
-      .should('be.visible')
-      .and('contain.text', 'Ada Lovelace');
+describe('Pairwise voting loop at /pair', () => {
+  it('renders two person cards at /pair without login within 3s (AC-01)', () => {
+    interceptPair();
+    cy.visit('/pair');
+    cy.wait('@randomPair');
+    cy.get('[data-testid="person-name"]', { timeout: RENDER_TIMEOUT_MS }).should(
+      'have.length',
+      2
+    );
+    cy.contains('[data-testid="person-name"]', 'Ada Lovelace');
+    cy.contains('[data-testid="person-name"]', 'Alan Turing');
   });
 
-  it('fires `shown` on render before any interaction (AC-07)', () => {
-    cy.intercept('GET', '/api/people/random', { statusCode: 200, body: makePerson() }).as('random');
-    cy.intercept('POST', '/api/people/signal', { statusCode: 200, body: signalReply }).as('signal');
-
-    cy.visit('/');
+  it('fires `shown` for both people on render (F-03)', () => {
+    interceptPair();
+    cy.visit('/pair');
     cy.wait('@signal').its('request.body').should('deep.include', {
-      id: '11111111-1111-1111-1111-111111111111',
+      id: personA.id,
+      event: 'shown',
+    });
+    cy.wait('@signal').its('request.body').should('deep.include', {
+      id: personB.id,
       event: 'shown',
     });
   });
 
-  it('upvote fires `positive` and receives 200 (AC-06)', () => {
-    cy.intercept('GET', '/api/people/random', { statusCode: 200, body: makePerson() }).as('random');
-    cy.intercept('POST', '/api/people/signal', { statusCode: 200, body: signalReply }).as('signal');
+  it('prefer A fires positive on A and trial on both (AC-02)', () => {
+    interceptPair();
+    cy.visit('/pair');
+    cy.wait('@signal');
+    cy.wait('@signal');
+    cy.get('[data-testid="vote-prefer-a"]').click();
 
-    cy.visit('/');
-    cy.wait('@signal'); // the initial `shown`
-    cy.get('[data-testid="vote-upvote"]').click();
-
-    cy.wait('@signal').then((interception) => {
-      expect((interception.request.body as { event: string }).event).to.eq('positive');
-      expect(interception.response?.statusCode).to.eq(200);
+    const events: Array<{ id: string; event: string }> = [];
+    cy.wait('@signal').then((i) => {
+      events.push(i.request.body as { id: string; event: string });
+    });
+    cy.wait('@signal').then((i) => {
+      events.push(i.request.body as { id: string; event: string });
+    });
+    cy.wait('@signal').then((i) => {
+      events.push(i.request.body as { id: string; event: string });
+      const positives = events.filter((e) => e.event === 'positive');
+      const trials = events.filter((e) => e.event === 'trial');
+      expect(positives).to.have.length(1);
+      expect(positives[0].id).to.eq(personA.id);
+      expect(trials).to.have.length(2);
+      expect(trials.map((t) => t.id).sort()).to.deep.eq(
+        [personA.id, personB.id].sort()
+      );
     });
   });
 
-  it('skip fires `trial` (F-07)', () => {
-    cy.intercept('GET', '/api/people/random', { statusCode: 200, body: makePerson() }).as('random');
-    cy.intercept('POST', '/api/people/signal', { statusCode: 200, body: signalReply }).as('signal');
-
-    cy.visit('/');
-    cy.wait('@signal'); // the initial `shown`
+  it('skip fires trial on both and no positive (AC-03)', () => {
+    interceptPair();
+    cy.visit('/pair');
+    cy.wait('@signal');
+    cy.wait('@signal');
     cy.get('[data-testid="vote-skip"]').click();
 
-    cy.wait('@signal').its('request.body').should('deep.include', { event: 'trial' });
+    const events: Array<{ id: string; event: string }> = [];
+    cy.wait('@signal').then((i) => {
+      events.push(i.request.body as { id: string; event: string });
+    });
+    cy.wait('@signal').then((i) => {
+      events.push(i.request.body as { id: string; event: string });
+      expect(events.every((e) => e.event === 'trial')).to.eq(true);
+      expect(events.map((e) => e.id).sort()).to.deep.eq(
+        [personA.id, personB.id].sort()
+      );
+    });
   });
 
-  it('renders the empty state (not an error) when the pool is empty (F-12)', () => {
-    cy.intercept('GET', '/api/people/random', { statusCode: 404, body: { error: 'No eligible people yet' } }).as('random');
+  it('renders empty state when fewer than two eligible (AC-04 / F-07)', () => {
+    cy.intercept('GET', '/api/people/random-pair', {
+      statusCode: 404,
+      body: { error: 'Need at least two eligible people' },
+    }).as('randomPair');
 
-    cy.visit('/');
-    cy.wait('@random');
+    cy.visit('/pair');
+    cy.wait('@randomPair');
     cy.get('[data-testid="voting-empty"]').should('be.visible');
-    cy.get('[data-testid="voting-card"]').should('not.exist');
+    cy.get('[data-testid="voting-card-a"]').should('not.exist');
     cy.get('[data-testid="voting-error"]').should('not.exist');
   });
 });

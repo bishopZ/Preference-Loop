@@ -32,6 +32,17 @@ Tests live in `cypress/e2e/`:
 - **routing/** — Legacy URL redirects
 - **layout/** — Footer layout behavior
 
+## Do not pollute the shared database
+
+UI people specs (`admin-list`, `admin-form`, `admin-nav`, `voting-loop`) **must** stub
+`/api/admin/people*` and `/api/people/*` with `cy.intercept` fixtures. Do not
+`POST` seed rows into the shared Postgres `people` table — leftovers appear in
+the public voting loop at `/`.
+
+The only people suite that may write to Postgres is `admin-crud.cy.ts` (API
+status-code contract). It uses a `Cypress CRUD` name prefix and an `afterEach`
+purge so rows cannot linger.
+
 ## Portable Contract Philosophy
 
 Keep this starter suite lean:

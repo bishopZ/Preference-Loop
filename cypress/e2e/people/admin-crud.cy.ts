@@ -1,39 +1,37 @@
-const DEFAULT_USERNAME = 'test';
-const DEFAULT_PASSWORD = 'test';
+/**
+ * Admin people CRUD API contract (AC-01–AC-03, NFR-04).
+ *
+ * These specs hit the real API (server status codes cannot be asserted via
+ * UI stubs alone). Every write uses a `Cypress CRUD` name prefix and
+ * `afterEach` deletes any leftovers so the shared voting pool is never
+ * polluted.
+ */
 
-const getLoginCredentials = () => {
-  const username = Cypress.env('TEST_USERNAME');
-  const password = Cypress.env('TEST_PASSWORD');
-
-  return {
-    username: typeof username === 'string' ? username : DEFAULT_USERNAME,
-    password: typeof password === 'string' ? password : DEFAULT_PASSWORD,
-  };
-};
+import { login, withCsrfToken } from './people-fixtures';
 
 const MISSING_UUID = '00000000-0000-0000-0000-000000000000';
+const CRUD_NAME_PREFIX = 'Cypress CRUD';
 
 interface PersonRow {
   id: string;
   name: string;
 }
 
-/** Visits any page to receive the double-submit CSRF cookie, then yields it. */
-const withCsrfToken = (fn: (csrfToken: string) => void) => {
-  cy.request('/');
-  cy.getCookie('csrf-token').then((cookie) => {
-    expect(cookie, 'csrf-token cookie').to.not.be.null;
-    fn(cookie?.value ?? '');
+const deleteById = (csrfToken: string, id: string) => {
+  cy.request({
+    method: 'DELETE',
+    url: `/api/admin/people/${id}`,
+    headers: { 'x-csrf-token': csrfToken },
+    failOnStatusCode: false,
   });
 };
 
-const login = (csrfToken: string) => {
-  const { username, password } = getLoginCredentials();
-  cy.request({
-    method: 'POST',
-    url: '/api/session',
-    headers: { 'x-csrf-token': csrfToken },
-    body: { username, password },
+/** Safety net: remove any leftover rows from this suite's name prefix. */
+const purgeCrudFixtures = (csrfToken: string) => {
+  cy.request<{ people: PersonRow[] }>('/api/admin/people').then((response) => {
+    response.body.people
+      .filter((row) => row.name.startsWith(CRUD_NAME_PREFIX))
+      .forEach((row) => { deleteById(csrfToken, row.id); });
   });
 };
 
@@ -82,8 +80,15 @@ describe('Admin people CRUD API', () => {
   });
 
   describe('authenticated', () => {
+    afterEach(() => {
+      withCsrfToken((csrfToken) => {
+        login(csrfToken);
+        purgeCrudFixtures(csrfToken);
+      });
+    });
+
     it('creates, updates, and deletes a person end-to-end', () => {
-      const name = `Cypress CRUD ${String(Date.now())}`;
+      const name = `${CRUD_NAME_PREFIX} ${String(Date.now())}`;
       const updatedName = `${name} Updated`;
 
       withCsrfToken((csrfToken) => {

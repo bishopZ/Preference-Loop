@@ -1,4 +1,4 @@
-import { Box, Flex, Heading, Image, Text, VStack } from '@chakra-ui/react';
+import { Box, Heading, Image, Text, VStack } from '@chakra-ui/react';
 import { FormattedMessage } from 'react-intl';
 import { AnimatedButton } from './animated-button';
 import { Link } from './link';
@@ -6,20 +6,24 @@ import { type Person } from '../../utilities/people-api';
 
 interface VotingCardProps {
   person: Person;
+  /** Which side of the pair this card is (for test ids). */
+  side: 'a' | 'b';
   disabled?: boolean;
-  onUpvote: () => void;
-  onSkip: () => void;
+  onPrefer: () => void;
 }
 
 /**
- * Presents a single person in the public voting loop: optional Wikipedia
- * image, name, an outbound Wikipedia link, and the Like / Skip controls.
- * Buttons are disabled while the next person is loading to prevent a
- * double signal on the same card.
+ * One person in the pairwise loop: optional Wikipedia image, name,
+ * outbound Wikipedia link, and a Prefer control for this side.
  */
-export const VotingCard = ({ person, disabled = false, onUpvote, onSkip }: VotingCardProps) => (
+export const VotingCard = ({
+  person,
+  side,
+  disabled = false,
+  onPrefer,
+}: VotingCardProps) => (
   <Box
-    data-testid="voting-card"
+    data-testid={`voting-card-${side}`}
     borderWidth="1px"
     borderRadius="xl"
     overflow="hidden"
@@ -33,9 +37,9 @@ export const VotingCard = ({ person, disabled = false, onUpvote, onSkip }: Votin
         src={person.wikipedia_image_url}
         alt={person.name}
         w="full"
-        maxH="360px"
+        maxH="320px"
         objectFit="cover"
-        data-testid="person-image"
+        data-testid={`person-image-${side}`}
       />
     )}
     <VStack gap={5} align="stretch" p={6}>
@@ -51,26 +55,16 @@ export const VotingCard = ({ person, disabled = false, onUpvote, onSkip }: Votin
         </Text>
       )}
 
-      <Flex gap={4} justify="center" pt={2}>
-        <AnimatedButton
-          colorPalette="green"
-          size="lg"
-          data-testid="vote-upvote"
-          disabled={disabled}
-          onClick={onUpvote}
-        >
-          <FormattedMessage id="voting.upvote" />
-        </AnimatedButton>
-        <AnimatedButton
-          variant="outline"
-          size="lg"
-          data-testid="vote-skip"
-          disabled={disabled}
-          onClick={onSkip}
-        >
-          <FormattedMessage id="voting.skip" />
-        </AnimatedButton>
-      </Flex>
+      <AnimatedButton
+        colorPalette="green"
+        size="lg"
+        width="full"
+        data-testid={`vote-prefer-${side}`}
+        disabled={disabled}
+        onClick={onPrefer}
+      >
+        <FormattedMessage id="voting.prefer" />
+      </AnimatedButton>
     </VStack>
   </Box>
 );

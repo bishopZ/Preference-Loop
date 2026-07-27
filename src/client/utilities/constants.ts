@@ -20,6 +20,7 @@ export const META = {
 
 export const ROUTES = {
   HOME: '/',
+  PAIR: '/pair',
   LOGIN: '/login',
   ABOUT: '/about',
   POLICIES: '/policies',
@@ -40,6 +41,8 @@ export const API_PATHS = {
   KEY: '/api/key',
   ADMIN_PEOPLE: '/api/admin/people',
   PEOPLE_RANDOM: '/api/people/random',
+  PEOPLE_RANDOM_PAIR: '/api/people/random-pair',
+  PEOPLE_RANDOM_QUAD: '/api/people/random-quad',
   PEOPLE_SIGNAL: '/api/people/signal',
 } as const;
 

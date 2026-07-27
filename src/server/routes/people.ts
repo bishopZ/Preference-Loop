@@ -3,11 +3,15 @@ import { PEOPLE_PATHS } from '../config/constants';
 import {
   postSignal,
   getPeopleAdmin,
-  getRandomPerson,
   createPerson,
   updatePerson,
   deletePerson,
 } from '../controllers/people';
+import {
+  getRandomPerson,
+  getRandomPair,
+  getRandomQuad,
+} from '../controllers/people-random';
 import { signalRateLimiter } from '../middleware/people-rate-limit';
 import { ensureAuthenticatedApi } from '../middleware/auth';
 
@@ -18,6 +22,12 @@ router.post(PEOPLE_PATHS.SIGNAL, signalRateLimiter, postSignal);
 
 // Public read — fairness-weighted random eligible person (no auth, no limiter)
 router.get(PEOPLE_PATHS.RANDOM, getRandomPerson);
+
+// Public read — two distinct eligible people for pairwise preference (Pairwise Preference Loop)
+router.get(PEOPLE_PATHS.RANDOM_PAIR, getRandomPair);
+
+// Public read — four distinct eligible people for ranked-choice 4-option UI
+router.get(PEOPLE_PATHS.RANDOM_QUAD, getRandomQuad);
 
 // Admin read/write — require authentication; 401 JSON when unauthenticated (NFR-04)
 router.get(PEOPLE_PATHS.ADMIN_LIST, ensureAuthenticatedApi, getPeopleAdmin);

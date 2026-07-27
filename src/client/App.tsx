@@ -16,6 +16,7 @@ const Policies = lazy(() => import('./pages/Policies'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const PersonForm = lazy(() => import('./pages/admin/PersonForm'));
 const PeopleDashboard = lazy(() => import('./pages/admin/PeopleDashboard'));
+const PairHome = lazy(() => import('./pages/PairHome'));
 
 const App = () => {
   const { loading, error } = useSelector((state: RootState) => state.preferences);
@@ -34,6 +35,7 @@ const App = () => {
         <ScrollToTop />
         <Routes>
           <Route path={ROUTES.HOME} element={<Home />} />
+          <Route path={ROUTES.PAIR} element={<PairHome />} />
           <Route path={ROUTES.ABOUT} element={<About />} />
           <Route path={ROUTES.LOGIN} element={<Login />} />
           <Route path={ROUTES.POLICIES} element={<Policies />} />

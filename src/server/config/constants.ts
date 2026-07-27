@@ -30,6 +30,8 @@ export const BASE = 10;
 export const PEOPLE_PATHS = {
   SIGNAL: '/api/people/signal',
   RANDOM: '/api/people/random',
+  RANDOM_PAIR: '/api/people/random-pair',
+  RANDOM_QUAD: '/api/people/random-quad',
   SIGNAL_BATCH: '/api/people/signal/batch',
   PERSON_BY_ID: '/api/people/:id',
   ADMIN_LIST: '/api/admin/people',

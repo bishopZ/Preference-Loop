@@ -113,6 +113,43 @@ export const fetchRandomPerson = async (): Promise<Person | null> => {
   return (await response.json()) as Person;
 };
 
+/** Two distinct eligible people for the pairwise preference loop. */
+export interface PersonPair {
+  a: Person;
+  b: Person;
+}
+
+/**
+ * Fetches a fairness-weighted pair. Returns `null` when fewer than two
+ * eligible people exist (empty / singleton pool → empty state, never one card).
+ */
+export const fetchRandomPair = async (): Promise<PersonPair | null> => {
+  const response = await fetch(API_PATHS.PEOPLE_RANDOM_PAIR);
+  if (response.status === HTTP_NOT_FOUND) return null;
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  return (await response.json()) as PersonPair;
+};
+
+/** Four distinct eligible people for the ranked-choice 4-option loop. */
+export interface PersonQuad {
+  items: [Person, Person, Person, Person];
+}
+
+/**
+ * Fetches a fairness-weighted quad. Returns `null` when fewer than four
+ * eligible people exist.
+ */
+export const fetchRandomQuad = async (): Promise<PersonQuad | null> => {
+  const response = await fetch(API_PATHS.PEOPLE_RANDOM_QUAD);
+  if (response.status === HTTP_NOT_FOUND) return null;
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  const body = (await response.json()) as { items: Person[] };
+  if (body.items.length < 4) return null;
+  return {
+    items: [body.items[0], body.items[1], body.items[2], body.items[3]],
+  };
+};
+
 /**
  * Fires a signal for a person by id. Public write path — CSRF is enforced
  * globally, so the double-submit token travels in the x-csrf-token header
