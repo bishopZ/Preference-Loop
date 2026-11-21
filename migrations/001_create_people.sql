@@ -1,6 +1,6 @@
 -- Migration 001: extend existing people table for Preference Signal Capture Loop
--- Run once against the Postgres.com instance before first deploy.
--- DATABASE_URL must point to the Postgres.com database.
+-- Run once against the shared Railway Postgres instance (yamanote.proxy.rlwy.net:10701/railway) before first deploy.
+-- DATABASE_URL must point to that Railway Postgres database.
 --
 -- Existing columns (unchanged): id, imdb_name_id, slug, name, created_at
 -- Reused by PSCL: id (UUID PK), name (display name)

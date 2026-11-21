@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Removed `upgrade-insecure-requests` CSP from `index.html` so local `http://localhost:3000` API calls (ranking submit, encryption key, etc.) are no longer upgraded to HTTPS and fail with `ERR_SSL_PROTOCOL_ERROR`.
+
 ### Added
 
 - Ranked Choice Play UI: `GET /api/people/random-quad` and home UI at `/` showing four people in a 2×2 (mobile) / row (desktop) tap-to-order grid with per-option "Don't know", Submit (≥2 ranked), and Skip set. Rankings map to existing `shown` / `positive` / `trial` signals via the Plackett-Luce consecutive-pair bridge (`ranked-choice-format-spec.md`). Covered by `cypress/e2e/people/ranking-loop.cy.ts` and `random-quad.cy.ts`.

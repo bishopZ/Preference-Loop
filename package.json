@@ -21,7 +21,12 @@
     "type-check": "tsc --noEmit",
     "test": "npm run lint && npm run type-check && npm run test:e2e",
     "test:e2e": "cypress run",
-    "test:e2e:open": "cypress open"
+    "test:e2e:open": "cypress open",
+    "db:pull": "prisma db pull",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status"
   },
   "dependencies": {
     "@chakra-ui/react": "3.33.0",
@@ -47,7 +52,8 @@
     "tsx": "4.21.0",
     "typescript": "5.9.3",
     "pg": "8.13.3",
-    "vite-express": "0.22.1"
+    "vite-express": "0.22.1",
+    "@prisma/client": "^6.16.2"
   },
   "devDependencies": {
     "@eslint/js": "9.37.0",
@@ -73,7 +79,8 @@
     "nodemon": "3.1.14",
     "typescript-eslint": "8.56.1",
     "vite": "7.3.1",
-    "vite-tsconfig-paths": "6.1.1"
+    "vite-tsconfig-paths": "6.1.1",
+    "prisma": "^6.16.2"
   },
   "engines": {
     "node": ">=24.13.1",
