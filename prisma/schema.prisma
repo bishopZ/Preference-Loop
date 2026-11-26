@@ -13,6 +13,9 @@
 // person_shows land in Tasks 12–13. The partial-unique index on
 // entities.wikipedia_article_title and the ADR-DSN-01 source-entity guard
 // function live only in the migration (Prisma cannot express either).
+//
+// Task 12 (migration 20261121000000_merge_entities_data) is DATA ONLY: it
+// copies people + shows into entities with UUIDs preserved. No model changes.
 
 generator client {
   provider = "prisma-client-js"
