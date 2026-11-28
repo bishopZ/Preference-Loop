@@ -38,6 +38,10 @@ const PERSON_COLUMNS = `
 
 const SIGNAL_COUNT_COLUMNS = 'id, shown_count, trial_count, positive_count';
 
+// People live in `entities` (entity_type = 'person') since the Task 13 merge; every
+// statement filters on it. Rows created here are PSCL-originated (BD-12.1).
+const PERSON_SOURCE = 'pscl';
+
 /** Validates an optional URL-ish text field: undefined, null, or non-empty string. */
 const normalizeOptionalText = (value: unknown): string | null | undefined => {
   if (value === undefined) return undefined;
@@ -125,10 +129,11 @@ const parseSignalBody = (body: Record<string, unknown>): Result<ParsedSignal> =>
 
 const incrementSignalById = async (id: string, column: string) => {
   const sql = `
-    UPDATE people
+    UPDATE entities
     SET ${column} = ${column} + 1,
         last_updated = now()
     WHERE id = $1
+      AND entity_type = 'person'
     RETURNING ${SIGNAL_COUNT_COLUMNS}
   `;
   return query(sql, [id]);
@@ -136,7 +141,9 @@ const incrementSignalById = async (id: string, column: string) => {
 
 const upsertSignalByTitle = async (input: SignalByTitle) => {
   const sql = `
-    INSERT INTO people (
+    INSERT INTO entities (
+      entity_type,
+      source,
       wikipedia_article_title,
       name,
       wikipedia_page_url,
@@ -144,18 +151,22 @@ const upsertSignalByTitle = async (input: SignalByTitle) => {
       ${input.column},
       last_updated
     )
-    VALUES ($1, $2, $3, $4, 1, now())
-    ON CONFLICT (wikipedia_article_title)
+    VALUES ('person', $5, $1, $2, $3, $4, 1, now())
+    ON CONFLICT (wikipedia_article_title) WHERE wikipedia_article_title IS NOT NULL
     DO UPDATE SET
-      ${input.column} = people.${input.column} + 1,
+      ${input.column} = entities.${input.column} + 1,
       last_updated = now()
+    WHERE entities.entity_type = 'person'
     RETURNING ${SIGNAL_COUNT_COLUMNS}
   `;
+  // No row back = the title belongs to a non-person entity (the title index
+  // spans all entity types); the caller answers 409 and nothing changes.
   return query(sql, [
     input.wikipediaArticleTitle,
     input.name,
     input.wikipediaPageUrl ?? null,
     input.wikipediaImageUrl ?? null,
+    PERSON_SOURCE,
   ]);
 };
 
@@ -188,6 +199,10 @@ export const postSignal = async (req: Request, res: Response): Promise<void> => 
     }
 
     const result = await upsertSignalByTitle(parsed.value);
+    if (result.rowCount === 0) {
+      res.status(409).json({ error: 'That wikipedia_article_title belongs to a non-person entity' });
+      return;
+    }
     res.json(result.rows[0]);
   } catch (error) {
     console.error('postSignal error:', error);
@@ -290,10 +305,11 @@ const buildPersonUpdate = (body: Record<string, unknown>): Result<PersonUpdateSe
 const executePersonUpdate = async (id: string, update: PersonUpdateSets) => {
   const values = [...update.values, id];
   const sql = `
-    UPDATE people
+    UPDATE entities
     SET ${update.sets.join(', ')},
         last_updated = now()
     WHERE id = $${String(values.length)}
+      AND entity_type = 'person'
     RETURNING ${PERSON_COLUMNS}
   `;
   return query(sql, values);
@@ -356,7 +372,9 @@ export const createPerson = async (req: Request, res: Response): Promise<void> =
 
   try {
     const sql = `
-      INSERT INTO people (
+      INSERT INTO entities (
+        entity_type,
+        source,
         name,
         imdb_name_id,
         slug,
@@ -365,7 +383,7 @@ export const createPerson = async (req: Request, res: Response): Promise<void> =
         wikipedia_image_url,
         last_updated
       )
-      VALUES ($1, $2, $3, $4, $5, $6, now())
+      VALUES ('person', $7, $1, $2, $3, $4, $5, $6, now())
       RETURNING ${PERSON_COLUMNS}
     `;
     const result = await query(sql, [
@@ -375,6 +393,7 @@ export const createPerson = async (req: Request, res: Response): Promise<void> =
       normalizedTitle,
       pageUrl,
       imageUrl,
+      PERSON_SOURCE,
     ]);
     res.status(201).json(result.rows[0]);
   } catch (error) {
@@ -427,7 +446,7 @@ export const deletePerson = async (req: Request, res: Response): Promise<void> =
   const { id } = req.params;
 
   try {
-    const result = await query('DELETE FROM people WHERE id = $1', [id]);
+    const result = await query('DELETE FROM entities WHERE id = $1 AND entity_type = \'person\'', [id]);
     if (result.rowCount === 0) {
       res.status(404).json({ error: 'Person not found' });
       return;
@@ -465,7 +484,8 @@ export const getPeopleAdmin = async (_req: Request, res: Response): Promise<void
         positive_count,
         positive_count::float / NULLIF(trial_count, 0) AS positive_rate,
         last_updated
-      FROM people
+      FROM entities
+      WHERE entity_type = 'person'
       ORDER BY trial_count DESC
       LIMIT 200
     `;

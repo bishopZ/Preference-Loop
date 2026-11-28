@@ -1,10 +1,11 @@
 // prisma/schema.prisma — Recommendation Engine (schema owner)
 //
 // The live-shape models (people, shows, person_shows, puzzles, users,
-// entitlements, sessions) were introspected from the live shared Railway
-// Postgres via a read-only `prisma db pull` (Task 7 / S1.3). The
-// prisma/migrations/ history reproduces exactly that shape on a fresh database
-// (verified E-04 on a scratch cluster). Movie Game consumes this schema.
+// entitlements, sessions; the first three are dropped in Task 13) were
+// introspected from the live shared Railway Postgres via a read-only
+// `prisma db pull` (Task 7 / S1.3). The prisma/migrations/ history reproduces
+// exactly that shape on a fresh database (verified E-04 on a scratch cluster).
+// Movie Game consumes this schema.
 //
 // Task 9 (Track 2a, migration 20260813000000_merge_entities) adds the ADDITIVE
 // merge tables — entities, dimensions, entity_dimensions, entity_cast + the
@@ -16,6 +17,12 @@
 //
 // Task 12 (migration 20261121000000_merge_entities_data) is DATA ONLY: it
 // copies people + shows into entities with UUIDs preserved. No model changes.
+//
+// Task 13 (migration 20261127000000_merge_entities_drop_legacy) is the
+// DESTRUCTIVE half: person_shows → entity_cast, puzzles.source_show_id renamed
+// to source_entity_id with its FK repointed to entities(id), then people, shows
+// and person_shows are DROPPED. Their models are removed below. The ADR-DSN-01
+// trigger on puzzles (content-only source_entity_id) lives only in the migration.
 
 generator client {
   provider = "prisma-client-js"
@@ -38,47 +45,21 @@ model entitlements {
   users                  users     @relation(fields: [user_id], references: [id])
 }
 
-model people {
-  id                      String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  imdb_name_id            String?        @unique
-  slug                    String?
-  name                    String
-  created_at              DateTime       @default(now()) @db.Timestamptz(6)
-  wikipedia_article_title String?
-  wikipedia_page_url      String?
-  wikipedia_image_url     String?
-  shown_count             Int            @default(0)
-  trial_count             Int            @default(0)
-  positive_count          Int            @default(0)
-  metadata                Json?
-  last_updated            DateTime       @default(now()) @db.Timestamptz(6)
-  person_shows            person_shows[]
-}
-
-model person_shows {
-  person_id  String @db.Uuid
-  show_id    String @db.Uuid
-  sort_order Int?
-  people     people @relation(fields: [person_id], references: [id], onDelete: Cascade)
-  shows      shows  @relation(fields: [show_id], references: [id], onDelete: Cascade)
-
-  @@id([person_id, show_id])
-  @@index([show_id, sort_order])
-}
-
 model puzzles {
-  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  date           DateTime   @unique @db.Date
-  title          String
-  youtube_id     String
-  status         String
-  calibration    Json?
-  created_at     DateTime   @default(now()) @db.Timestamptz(6)
-  source_show_id String     @db.Uuid
-  valid_set      Json?
-  published_at   DateTime?  @db.Timestamptz(6)
-  shows          shows      @relation(fields: [source_show_id], references: [id])
-  sessions       sessions[]
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  date             DateTime   @unique @db.Date
+  title            String
+  youtube_id       String
+  status           String
+  calibration      Json?
+  created_at       DateTime   @default(now()) @db.Timestamptz(6)
+  /// Must reference a `content` entity: enforced by the ADR-DSN-01 trigger
+  /// puzzles_source_entity_is_content (migration-only; Prisma cannot express it).
+  source_entity_id String     @db.Uuid
+  valid_set        Json?
+  published_at     DateTime?  @db.Timestamptz(6)
+  source_entity    Entity     @relation(fields: [source_entity_id], references: [id])
+  sessions         sessions[]
 }
 
 model sessions {
@@ -92,18 +73,6 @@ model sessions {
   completed   Boolean  @default(false)
   puzzles     puzzles  @relation(fields: [puzzle_id], references: [id])
   users       users?   @relation(fields: [user_id], references: [id])
-}
-
-model shows {
-  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  imdb_title_id String?        @unique
-  canonical     String
-  kind          String
-  created_at    DateTime       @default(now()) @db.Timestamptz(6)
-  person_shows  person_shows[]
-  puzzles       puzzles[]
-
-  @@unique([canonical, kind])
 }
 
 model users {
@@ -156,6 +125,7 @@ model Entity {
   cast_credits    entity_cast[]       @relation("PersonSide")
   cast_appears_in entity_cast[]       @relation("ContentSide")
   tags            entity_dimensions[]
+  puzzles         puzzles[]
 
   @@map("entities")
 }

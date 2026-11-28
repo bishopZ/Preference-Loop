@@ -25,8 +25,9 @@ export const getRandomPerson = async (_req: Request, res: Response): Promise<voi
   try {
     const sql = `
       SELECT ${PERSON_COLUMNS}
-      FROM people
-      WHERE wikipedia_article_title IS NOT NULL
+      FROM entities
+      WHERE entity_type = 'person'
+        AND wikipedia_article_title IS NOT NULL
       ORDER BY (1.0 / (shown_count + 1)) * random() DESC
       LIMIT 1
     `;
@@ -52,8 +53,9 @@ export const getRandomPair = async (_req: Request, res: Response): Promise<void>
   try {
     const sql = `
       SELECT ${PERSON_COLUMNS}
-      FROM people
-      WHERE wikipedia_article_title IS NOT NULL
+      FROM entities
+      WHERE entity_type = 'person'
+        AND wikipedia_article_title IS NOT NULL
       ORDER BY (1.0 / (shown_count + 1)) * random() DESC
       LIMIT 2
     `;
@@ -79,8 +81,9 @@ export const getRandomQuad = async (_req: Request, res: Response): Promise<void>
   try {
     const sql = `
       SELECT ${PERSON_COLUMNS}
-      FROM people
-      WHERE wikipedia_article_title IS NOT NULL
+      FROM entities
+      WHERE entity_type = 'person'
+        AND wikipedia_article_title IS NOT NULL
       ORDER BY (1.0 / (shown_count + 1)) * random() DESC
       LIMIT 4
     `;
