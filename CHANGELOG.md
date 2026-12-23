@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `/admin/people` lists every person instead of the first 200, in a stable order (trials, shown, name), and leaves out imported rows still flagged `needs_review`.
 - Removed `upgrade-insecure-requests` CSP from `index.html` so local `http://localhost:3000` API calls (ranking submit, encryption key, etc.) are no longer upgraded to HTTPS and fail with `ERR_SSL_PROTOCOL_ERROR`.
 
 ### Added

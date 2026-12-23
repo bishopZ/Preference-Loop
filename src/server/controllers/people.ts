@@ -465,7 +465,8 @@ export const deletePerson = async (req: Request, res: Response): Promise<void> =
 /**
  * GET /api/admin/people
  *
- * Returns aggregate list (up to 200 rows, ordered by trial_count DESC).
+ * Returns every person, most-voted first, then by name. Rows flagged
+ * needs_review are left out until they have been reviewed (FR-2.11).
  * Requires ensureAuthenticatedApi middleware on the route.
  */
 export const getPeopleAdmin = async (_req: Request, res: Response): Promise<void> => {
@@ -485,9 +486,8 @@ export const getPeopleAdmin = async (_req: Request, res: Response): Promise<void
         positive_count::float / NULLIF(trial_count, 0) AS positive_rate,
         last_updated
       FROM entities
-      WHERE entity_type = 'person'
-      ORDER BY trial_count DESC
-      LIMIT 200
+      WHERE entity_type = 'person' AND NOT needs_review
+      ORDER BY trial_count DESC, shown_count DESC, name
     `;
     const result = await query(sql);
     res.json({ people: result.rows });
