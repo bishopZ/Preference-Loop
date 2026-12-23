@@ -25,7 +25,8 @@
  *
  * What it does NOT write: engagement counters (Task 15, scripts/merge-engagement.ts;
  * P6 accepts counters on rows that carry Task 15's marker, so a re-run after
- * Task 15 still passes), image URLs (Task 16),
+ * Task 15 still passes), image URLs (Task 16, scripts/merge-images.ts; P6 accepts
+ * Wikimedia Commons links for the same reason),
  * `wikipedia_article_title` (never), the 1,991 entity↔entity edges and the 96
  * idea CONNECTS_TO idea edges (non-goals), `magic_dust`, Member nodes.
  *
@@ -379,12 +380,13 @@ async function postChecks(q: Q, ctx: {
 
   const dirty = await one(q, `
     select count(*)::int n from entities where source = $1 and (
-      wikipedia_article_title is not null or wikipedia_page_url is not null or wikipedia_image_url is not null
+      wikipedia_article_title is not null or wikipedia_page_url is not null
+      or wikipedia_image_url not like 'https://upload.wikimedia.org/wikipedia/commons/%'
       or imdb_name_id is not null or imdb_title_id is not null or content_kind is not null
       or trial_count <> 0
       or ((shown_count <> 0 or positive_count <> 0) and not coalesce(metadata ? 'engagement_applied_cids', false)))`, [SOURCE]);
-  const dimImg = await one(q, `select count(*)::int n from dimensions where legacy_cid is not null and wikipedia_image_url is not null`);
-  check("P6 importer wrote no counters, images, article titles or IMDb ids (Tasks 15/16 own those; counters set by Task 15 carry its marker)", dirty === 0 && dimImg === 0, `${dirty} entities / ${dimImg} dimensions`);
+  const dimImg = await one(q, `select count(*)::int n from dimensions where legacy_cid is not null and wikipedia_image_url not like 'https://upload.wikimedia.org/wikipedia/commons/%'`);
+  check("P6 importer wrote no counters, images, article titles or IMDb ids (Tasks 15/16 own those; counters set by Task 15 carry its marker, images set by Task 16 are Commons links)", dirty === 0 && dimImg === 0, `${dirty} entities / ${dimImg} dimensions`);
 
   const after = (await q(LIVE_FP, [ctx.liveIds])).rows[0];
   check("P7 pre-existing entities unchanged apart from legacy_cid", after.n === ctx.liveFp.n && after.h === ctx.liveFp.h,
